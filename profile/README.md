@@ -51,6 +51,11 @@ The [public benchmark repository](https://github.com/pastdotdev/benchmarks) incl
 harness, methodology, and per-question answers and judge verdicts for all 2,000 questions.
 Split summaries: [100K](https://github.com/pastdotdev/benchmarks/blob/main/beam/results/100k/summary.json) · [500K](https://github.com/pastdotdev/benchmarks/blob/main/beam/results/500k/summary.json) · [1M](https://github.com/pastdotdev/benchmarks/blob/main/beam/results/1m/summary.json) · [10M](https://github.com/pastdotdev/benchmarks/blob/main/beam/results/10m/summary.json).
 
+One repository for each benchmark, with the harness and the per-question or per-task results:
+
+- [pastdotdev/benchmarks](https://github.com/pastdotdev/benchmarks): BEAM, 90.02% of 2,000 questions over the 100K, 500K, 1M and 10M splits.
+- [pastdotdev/dolphinbench-results](https://github.com/pastdotdev/dolphinbench-results): DolphinBench, 520 of 600 tasks (86.7%) with the past.dev agent and 490 of 600 (81.7%) on Hermes Agent. past.dev ran both.
+
 LoCoMo on the community-corrected keys: 93.12% overall. Other systems' published figures, the baselines, and how each run was scored are on [past.dev/benchmarks](https://past.dev/benchmarks).
 
 ## MCP servers
