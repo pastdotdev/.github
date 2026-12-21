@@ -1,79 +1,28 @@
-# Posts what people outside the pastdotdev organization open or write in a
-# repository (issues, pull requests, reviews, comments, discussions) to Slack.
-# Each public repository calls this workflow from .github/workflows/outside-activity.yml.
-#
-# Needs two organization settings:
-#   OPEN_SOURCE_SLACK_WEBHOOK  secret, the Slack incoming webhook of the channel
-#   PASTDOTDEV_TEAM            variable, the team's GitHub logins, separated by commas
+# Posts issues, pull requests, reviews, comments and discussions from people
+# outside the pastdotdev organization to Slack. The steps are in
+# pastdotdev/.github/.github/workflows/outside-activity.yml.
 name: Outside activity
 
 on:
-  workflow_call:
+  workflow_dispatch:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  pull_request_review_comment:
+    types: [created]
+  discussion:
+    types: [created]
+  discussion_comment:
+    types: [created]
 
 permissions: {}
 
 jobs:
   notify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Post outside activity to Slack
-        env:
-          WEBHOOK: ${{ secrets.OPEN_SOURCE_SLACK_WEBHOOK }}
-          TEAM: ${{ vars.PASTDOTDEV_TEAM }}
-          EVENT_NAME: ${{ github.event_name }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          ev="$GITHUB_EVENT_PATH"
-          action="$(jq -r '.action // ""' "$ev")"
-
-          # The payload is read from the event file only, never put into the script.
-          case "$EVENT_NAME/$action" in
-            issues/opened)                       obj=.issue;        kind="opened an issue";;
-            pull_request_target/opened)          obj=.pull_request; kind="opened a pull request";;
-            issue_comment/created)               obj=.comment
-              if jq -e '.issue.pull_request' "$ev" >/dev/null; then kind="commented on a pull request"; else kind="commented on an issue"; fi;;
-            pull_request_review/submitted)       obj=.review;       kind="reviewed a pull request";;
-            pull_request_review_comment/created) obj=.comment;      kind="commented on a pull request";;
-            discussion/created)                  obj=.discussion;   kind="started a discussion";;
-            discussion_comment/created)          obj=.comment;      kind="commented on a discussion";;
-            workflow_dispatch/*)
-              if [ -z "$WEBHOOK" ]; then echo "::error::OPEN_SOURCE_SLACK_WEBHOOK is not set."; exit 1; fi
-              jq -n --arg repo "$REPO" '{text: ("Test from " + $repo + ": outside activity on pastdotdev posts here.")}' \
-                | curl -fsS -o /dev/null -X POST -H 'Content-Type: application/json' --data @- "$WEBHOOK"
-              exit 0;;
-            *) echo "Not an event that this workflow posts."; exit 0;;
-          esac
-
-          login="$(jq -r "$obj.user.login" "$ev")"
-          user_type="$(jq -r "$obj.user.type" "$ev")"
-          association="$(jq -r "$obj.author_association" "$ev")"
-
-          if [ "$user_type" = "Bot" ]; then echo "Skipped: $login is a bot."; exit 0; fi
-          case "$association" in
-            OWNER|MEMBER|COLLABORATOR) echo "Skipped: $login is $association."; exit 0;;
-          esac
-          # Private members do not always show as MEMBER, so the team list decides too.
-          # A run never fails on settings: a failed run would notify the person who triggered it.
-          if [ -z "$TEAM" ]; then echo "::warning::The PASTDOTDEV_TEAM variable is not set: nothing posted."; exit 0; fi
-          if printf '%s\n' "$TEAM" | tr ',' '\n' | tr -d ' ' | grep -qixF -- "$login"; then
-            echo "Skipped: $login is on the team."; exit 0
-          fi
-
-          # A review on a fork's pull request runs without secrets.
-          if [ -z "$WEBHOOK" ]; then echo "No webhook in this run (a fork's pull request): nothing posted."; exit 0; fi
-
-          jq -n --slurpfile e "$ev" --arg obj "$obj" --arg kind "$kind" --arg login "$login" --arg repo "$REPO" '
-            def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
-            $e[0] as $e
-            | ($obj | ltrimstr(".")) as $key
-            | ($e[$key].html_url) as $url
-            | ($e[$key].title // $e.issue.title // $e.pull_request.title // $e.discussion.title // "") as $title
-            | {text: ("*" + ($login | esc) + "* " + $kind + " in <https://github.com/" + $repo + "|" + $repo + ">: <" + $url + "|" + ($title | esc) + ">")}
-          ' > message.json
-          if curl -fsS -o /dev/null -X POST -H 'Content-Type: application/json' --data @message.json "$WEBHOOK"; then
-            echo "Posted: $login $kind."
-          else
-            echo "::warning::Slack refused the message from $login."
-          fi
+    uses: pastdotdev/.github/.github/workflows/outside-activity.yml@main
+    secrets: inherit
